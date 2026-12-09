@@ -64,6 +64,7 @@ let Hooks = {
       this.el.addEventListener("focusin", set(true))
       this.el.addEventListener("mouseleave", set(false))
       this.el.addEventListener("focusout", set(false))
+      this.el.addEventListener("phx:copy", set(false))
     },
     updated() { this.place() },
     place() {
@@ -188,12 +189,25 @@ liveSocket.connect()
 // >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
 
-window.addEventListener("phx:copy", (event) => {
-  let text = event.detail.text
-  if (text) {
-    navigator.clipboard.writeText(text).then(() => {
-      console.log("Copied to clipboard:", text)
-    })
+const toastTimers = {}
+
+const showToast = (id) => {
+  const toast = document.getElementById(id)
+  if (!toast) { return }
+
+  liveSocket.execJS(toast, toast.dataset.show)
+  clearTimeout(toastTimers[id])
+  toastTimers[id] = setTimeout(() => liveSocket.execJS(toast, toast.dataset.hide), 2000)
+}
+
+window.addEventListener("phx:copy", async ({detail: {text}}) => {
+  if (!text) { return }
+
+  try {
+    await navigator.clipboard.writeText(text)
+    showToast("copy-success")
+  } catch {
+    showToast("copy-error")
   }
 })
 

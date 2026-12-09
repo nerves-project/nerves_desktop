@@ -84,6 +84,22 @@ defmodule NervesDesktopWeb.Layouts do
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
 
+      <.flash
+        :for={
+          {id, kind, message} <- [
+            {"copy-success", :info, "Copied to clipboard"},
+            {"copy-error", :error, "Couldn't copy to clipboard"}
+          ]
+        }
+        id={id}
+        kind={kind}
+        style="display: none"
+        data-show={show("##{id}")}
+        data-hide={hide("##{id}")}
+      >
+        {message}
+      </.flash>
+
       <%!-- One dropped connection is one message: the client and server variants
             of this state are indistinguishable to whoever is looking at it. --%>
       <.flash

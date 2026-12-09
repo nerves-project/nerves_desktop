@@ -8,6 +8,14 @@ defmodule NervesDesktopWeb.HomeLiveTest do
     assert has_element?(view, "#flash-group")
   end
 
+  test "includes hidden copy notices", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    for id <- ["copy-success", "copy-error"] do
+      assert has_element?(view, ~s(##{id}[style="display: none"][data-show][data-hide]))
+    end
+  end
+
   test "shows the dev-suffixed version in the sidebar", %{conn: conn} do
     {:ok, _view, html} = live(conn, ~p"/")
     assert html =~ "v#{NervesDesktop.version()}"
