@@ -17,9 +17,10 @@ devices. Built with Phoenix LiveView and
 
 ## Screenshots
 
-![Devices list page](docs/devices_list.png)
-![Device console page](docs/console.png)
-![Nerves burner page](docs/nerves_burner.png)
+![Devices page](docs/devices.png)
+![Console page](docs/console.png)
+![Firmware page](docs/firmware.png)
+![Resources page](docs/resources.png)
 
 ## Installation
 
