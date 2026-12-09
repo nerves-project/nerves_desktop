@@ -46,7 +46,6 @@ defmodule NervesDesktop.MixProject do
   defp deps do
     [
       {:circuits_uart, "~> 1.0"},
-      {:tidewave, "~> 0.5", only: [:dev]},
       {:phoenix, "~> 1.8.5"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},

@@ -13,10 +13,7 @@ This is a desktop application written using Tauri and the Phoenix web framework.
   superfluous comments. Comments should be one line or less and serve only to
   clarify a decision or use of a variable name. No comments in markup or data
   files
-- Use the tidewave plugin for searching Elixir docs, running code in the project
-  context, and more.
-- Prioritize correctness and simplicity. Use the superpowers skills to plan and
-  write specs for the project. Do not include plans or specs in the project repo
+- Prioritize correctness and simplicity.
 
 ### Phoenix v1.8 guidelines
 
