@@ -9,7 +9,7 @@ defmodule NervesDesktop.MixProject do
     [
       app: :nerves_desktop,
       version: @version,
-      elixir: "~> 1.15",
+      elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
