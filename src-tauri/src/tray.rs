@@ -63,9 +63,7 @@ fn with_icon(
     _app: &AppHandle,
     builder: TrayIconBuilder<tauri::Wry>,
 ) -> TrayIconBuilder<tauri::Wry> {
-    builder
-        .icon(tauri::include_image!("icons/tray-template.png"))
-        .icon_as_template(true)
+    builder.icon_templated(tauri::include_image!("icons/tray-template.png"))
 }
 
 #[cfg(not(target_os = "macos"))]
