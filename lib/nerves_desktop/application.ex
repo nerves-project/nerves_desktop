@@ -15,6 +15,8 @@ defmodule NervesDesktop.Application do
       NervesDesktop.ConnectionSupervisor,
       {ElixirKit.PubSub, connect: pubsub || :ignore, on_exit: fn -> System.stop() end},
       {Task.Supervisor, name: NervesDesktop.TaskSupervisor},
+      {NervesDesktop.StaticDevices,
+       Application.get_env(:nerves_desktop, NervesDesktop.StaticDevices, [])},
       {NervesDesktop.DeviceScanner, []},
       {Registry, keys: :unique, name: NervesDesktop.Firmware.UpdateRegistry},
       NervesDesktop.Firmware.UpdateSupervisor,

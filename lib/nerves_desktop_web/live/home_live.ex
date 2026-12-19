@@ -6,8 +6,10 @@ defmodule NervesDesktopWeb.HomeLive do
   alias NervesDesktop.Firmware.UpdateSession
   alias NervesDesktop.Firmware.UpdateSupervisor
   alias NervesDesktop.Connections.SSHError
+  alias NervesDesktop.DeviceScanner
   alias NervesDesktop.MCP
   alias NervesDesktop.Native
+  alias NervesDesktop.StaticDevices
 
   @impl true
   def mount(_params, _session, socket) do
@@ -33,6 +35,7 @@ defmodule NervesDesktopWeb.HomeLive do
      |> assign(updates: UpdateSession.active())
      |> assign(update_sources: %{})
      |> assign(show_all?: false)
+     |> assign(add_form: nil, add_error: nil)
      |> assign(mcp: MCP.servers())
      |> put_devices(devices)}
   end
@@ -110,6 +113,39 @@ defmodule NervesDesktopWeb.HomeLive do
   end
 
   @impl true
+  def handle_event("show_add_device", _params, socket) do
+    {:noreply, assign(socket, add_form: add_form(), add_error: nil)}
+  end
+
+  @impl true
+  def handle_event("cancel_add_device", _params, socket) do
+    {:noreply, assign(socket, add_form: nil, add_error: nil)}
+  end
+
+  @impl true
+  def handle_event("add_device", %{"device" => params}, socket) do
+    case StaticDevices.add(params["host"] || "", params["name"]) do
+      {:ok, _entry} ->
+        DeviceScanner.refresh()
+        {:noreply, assign(socket, add_form: nil, add_error: nil)}
+
+      {:error, reason} ->
+        {:noreply,
+         assign(socket,
+           add_form: add_form(params),
+           add_error: StaticDevices.describe_error(reason)
+         )}
+    end
+  end
+
+  @impl true
+  def handle_event("remove_device", %{"host" => host}, socket) do
+    StaticDevices.remove(host)
+    DeviceScanner.refresh()
+    {:noreply, assign(socket, open_menu: nil)}
+  end
+
+  @impl true
   def handle_event("update_from_catalog", %{"id" => id}, socket) do
     device = find_device(socket, id)
 
@@ -173,6 +209,8 @@ defmodule NervesDesktopWeb.HomeLive do
     UpdateSupervisor.cancel(id)
     {:noreply, assign(socket, updates: Map.delete(socket.assigns.updates, id))}
   end
+
+  defp add_form(params \\ %{}), do: to_form(Map.take(params, ["host", "name"]), as: :device)
 
   defp find_device(socket, id), do: Enum.find(socket.assigns.devices, &(&1[:id] == id))
 
@@ -257,9 +295,66 @@ defmodule NervesDesktopWeb.HomeLive do
         subtitle={device_summary(@nerves_devices)}
       >
         <:actions>
-          <UI.scanning_status last_scan_at={@last_scan_at} on_refresh="scan_now" />
+          <div class="flex flex-wrap items-center gap-3">
+            <UI.scanning_status last_scan_at={@last_scan_at} on_refresh="scan_now" />
+            <button
+              id="show-add-device"
+              type="button"
+              phx-click="show_add_device"
+              class="nd-btn nd-btn-secondary"
+            >
+              <.icon name="hero-plus" class="size-4" /> Add device
+            </button>
+          </div>
         </:actions>
       </UI.page_header>
+
+      <UI.panel :if={@add_form} label="Add a device" body_class="p-5">
+        <p class="max-w-3xl text-[13px] leading-relaxed text-muted">
+          A device that scanning cannot reach, such as one on another subnet or behind a
+          VPN, can be added by its address. It stays in the list until you remove it.
+        </p>
+
+        <.form
+          :let={f}
+          for={@add_form}
+          id="add-device-form"
+          phx-submit="add_device"
+          class="mt-4 flex flex-wrap items-end gap-3"
+        >
+          <div class="w-64">
+            <.input
+              field={f[:host]}
+              type="text"
+              label="Hostname or IP address"
+              placeholder="nerves-1234.local"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              phx-mounted={JS.focus()}
+            />
+          </div>
+          <div class="w-48">
+            <.input
+              field={f[:name]}
+              type="text"
+              label="Name"
+              placeholder="Optional"
+              autocomplete="off"
+            />
+          </div>
+          <button type="submit" class="nd-btn nd-btn-primary">
+            <.icon name="hero-plus" class="size-4" /> Add
+          </button>
+          <button type="button" phx-click="cancel_add_device" class="nd-btn nd-btn-ghost">
+            Cancel
+          </button>
+        </.form>
+
+        <p :if={@add_error} id="add-device-error" class="mt-2 text-xs text-danger">
+          {@add_error}
+        </p>
+      </UI.panel>
 
       <%= if @visible_devices == [] do %>
         <UI.panel body_class="p-0">
@@ -295,7 +390,8 @@ defmodule NervesDesktopWeb.HomeLive do
                 <dt class="text-[13px] font-semibold">Network</dt>
                 <dd class="text-[13px] leading-relaxed text-muted">
                   Discovery uses mDNS, which does not cross subnets and is blocked by most
-                  VPNs. Keep the device and this computer on the same network.
+                  VPNs. Keep the device and this computer on the same network, or use
+                  Add device to list it by its address.
                 </dd>
               </div>
               <div class="grid grid-cols-[7.5rem_1fr] gap-4 py-3">
@@ -469,6 +565,9 @@ defmodule NervesDesktopWeb.HomeLive do
           <span :if={@new} class="nd-chip nd-chip-live">
             <span class="nd-led"></span> New
           </span>
+          <span :if={@device[:static_host]} class="nd-chip" title="Added by hand">
+            Static
+          </span>
         </div>
         <UI.copyable value={@device[:hostname]} class="mt-0.5" />
       </td>
@@ -508,6 +607,9 @@ defmodule NervesDesktopWeb.HomeLive do
       </td>
       <td class="px-4 py-3">
         <.found_at :if={@device[:first_seen_at]} device={@device} now={@now} />
+        <div :if={!@device[:first_seen_at]} class="text-[13px] whitespace-nowrap text-muted">
+          Not seen yet
+        </div>
       </td>
       <td class="px-4 py-3">
         <div :if={@progress} class="min-w-48">
@@ -571,6 +673,17 @@ defmodule NervesDesktopWeb.HomeLive do
             >
               <.icon name="hero-document-text" class="size-4" /> View last MCP log
             </.link>
+            <button
+              :if={@device[:static_host]}
+              type="button"
+              role="menuitem"
+              id={"remove-#{@device[:id]}"}
+              phx-click="remove_device"
+              phx-value-host={@device[:static_host]}
+              class="nd-menu-item"
+            >
+              <.icon name="hero-trash" class="size-4" /> Remove from list
+            </button>
           </UI.menu>
         </div>
       </td>
@@ -720,9 +833,13 @@ defmodule NervesDesktopWeb.HomeLive do
   # is what the mDNS snippet below the table fixes.
   defp any_details_missing?(devices) do
     Enum.any?(devices, fn device ->
-      is_nil(device[:product]) or is_nil(device[:version]) or is_nil(device[:platform])
+      not unseen_static?(device) and
+        (is_nil(device[:product]) or is_nil(device[:version]) or is_nil(device[:platform]))
     end)
   end
+
+  defp unseen_static?(device),
+    do: is_binary(device[:static_host]) and is_nil(device[:first_seen_at])
 
   attr :device, :map, required: true
   attr :now, DateTime, required: true

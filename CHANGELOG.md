@@ -5,6 +5,12 @@
 
 # Changelog
 
+## Unreleased
+
+* New features
+  * Add a device by hostname or IP address when scanning cannot find it. It
+    stays in the list, the console and the tray until you remove it
+
 ## v0.2.0
 
 * New features

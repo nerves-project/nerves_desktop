@@ -4,6 +4,7 @@ defmodule NervesDesktop.DeviceScanner do
 
   alias NervesDesktop.Device
   alias NervesDesktop.Sightings
+  alias NervesDesktop.StaticDevices
   alias NervesDesktop.Tray
 
   @topic "discovery"
@@ -21,15 +22,34 @@ defmodule NervesDesktop.DeviceScanner do
     GenServer.call(__MODULE__, :get_devices)
   end
 
+  @doc """
+  Applies a change to the static devices without waiting for the next scan.
+  """
+  def refresh do
+    GenServer.call(__MODULE__, :refresh)
+  end
+
   @impl true
   def init(_opts) do
-    state = %{devices: [], sightings: Sightings.new(), scanning: false, timer: nil}
+    state = %{
+      devices: with_static([]),
+      discovered: [],
+      sightings: Sightings.new(),
+      scanning: false,
+      timer: nil
+    }
+
     {:ok, schedule_scan(state, 0)}
   end
 
   @impl true
   def handle_call(:get_devices, _from, state) do
     {:reply, state.devices, state}
+  end
+
+  @impl true
+  def handle_call(:refresh, _from, state) do
+    {:reply, :ok, publish(state, state.discovered)}
   end
 
   @impl true
@@ -45,13 +65,12 @@ defmodule NervesDesktop.DeviceScanner do
   @impl true
   def handle_info({ref, devices}, state) when is_reference(ref) do
     Process.demonitor(ref, [:flush])
-    Tray.update(devices)
 
     {devices, sightings} = Sightings.stamp(state.sightings, devices)
-    devices = Sightings.newest_first(devices)
-    broadcast_devices(devices)
 
-    state = %{state | devices: devices, sightings: sightings, scanning: false}
+    state =
+      publish(%{state | sightings: sightings, scanning: false}, Sightings.newest_first(devices))
+
     {:noreply, schedule_scan(state)}
   end
 
@@ -88,6 +107,16 @@ defmodule NervesDesktop.DeviceScanner do
     timer = Process.send_after(self(), :scan, ms)
     %{state | timer: timer}
   end
+
+  defp publish(state, discovered) do
+    devices = with_static(discovered)
+    Tray.update(devices)
+    broadcast_devices(devices)
+
+    %{state | devices: devices, discovered: discovered}
+  end
+
+  defp with_static(discovered), do: StaticDevices.merge(discovered, StaticDevices.list())
 
   defp broadcast_devices(devices) do
     Phoenix.PubSub.broadcast(NervesDesktop.PubSub, @topic, {:devices_updated, devices})

@@ -31,7 +31,8 @@ defmodule NervesDesktop.Device do
 
   def format_address(_addr), do: ""
 
-  def unknown?(device), do: device[:type] == :network and device[:nerves?] != true
+  def unknown?(device),
+    do: device[:type] == :network and device[:nerves?] != true and is_nil(device[:static_host])
 
   def nerves_first(devices) do
     {unknown, known} = Enum.split_with(devices, &unknown?/1)

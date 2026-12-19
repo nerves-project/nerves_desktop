@@ -13,6 +13,9 @@ config :nerves_desktop, NervesDesktop.MCP,
   ports: 23_600..23_699,
   log_dir: Path.join([System.tmp_dir!(), "nerves_desktop_test", "mcp"])
 
+# Keep devices added in tests out of the user's saved state
+config :nerves_desktop, NervesDesktop.StaticDevices, path: nil
+
 # In test we don't send emails
 config :nerves_desktop, NervesDesktop.Mailer, adapter: Swoosh.Adapters.Test
 
