@@ -1,0 +1,64 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":disableDependencyDashboard"],
+  "enabledManagers": ["custom.regex"],
+  "automerge": false,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update OTP in the workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["\\botp-version:[ \\t]*[\"'](?<currentValue>\\d+(?:\\.\\d+){1,4})[\"']"],
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "erlang",
+      "depNameTemplate": "erlang/otp",
+      "extractVersionTemplate": "^OTP-(?<version>\\d+(?:\\.\\d+){1,4})$",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>\\d+))?(?:\\.(?<build>\\d+))?(?:\\.(?<revision>\\d+))?$"
+    },
+    {
+      "customType": "regex",
+      "description": "Update Elixir in the workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["\\belixir-version:[ \\t]*[\"'](?<currentValue>\\d+\\.\\d+\\.\\d+(?:-rc\\.\\d+)?)[\"']"],
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "elixir",
+      "depNameTemplate": "elixir-lang/elixir",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+(?:-rc\\.\\d+)?)$",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Update OTP in .tool-versions",
+      "managerFilePatterns": ["/^\\.tool-versions$/"],
+      "matchStrings": ["(?:^|\\n)erlang (?<currentValue>\\d+(?:\\.\\d+){1,4})\\s"],
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "erlang",
+      "depNameTemplate": "erlang/otp",
+      "extractVersionTemplate": "^OTP-(?<version>\\d+(?:\\.\\d+){1,4})$",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>\\d+))?(?:\\.(?<build>\\d+))?(?:\\.(?<revision>\\d+))?$"
+    },
+    {
+      "customType": "regex",
+      "description": "Update Elixir in .tool-versions",
+      "managerFilePatterns": ["/^\\.tool-versions$/"],
+      // Only the version is replaced, so the -otp-NN suffix stays as it is.
+      "matchStrings": ["(?:^|\\n)elixir (?<currentValue>\\d+\\.\\d+\\.\\d+)-otp-\\d+"],
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "elixir",
+      "depNameTemplate": "elixir-lang/elixir",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      // One PR moves OTP and Elixir everywhere they are pinned.
+      "matchManagers": ["custom.regex"],
+      "groupName": "Elixir/OTP"
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
