@@ -1,5 +1,5 @@
 defmodule NervesDesktopWeb.HomeLiveTest do
-  use NervesDesktopWeb.ConnCase, async: true
+  use NervesDesktopWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
 
@@ -22,35 +22,67 @@ defmodule NervesDesktopWeb.HomeLiveTest do
     assert html =~ "-dev"
   end
 
-  @tag capture_log: true
-  test "a device's MCP server is started and stopped from its menu", %{conn: conn} do
-    device = %{
+  describe "the MCP server" do
+    @describetag capture_log: true
+
+    @device %{
       id: "uart:/dev/home-live-mcp",
       name: "Adapter",
       target: "/dev/home-live-mcp",
       type: :uart
     }
 
-    on_exit(fn -> NervesDesktop.MCP.stop_server(device.target) end)
+    setup do
+      on_exit(fn ->
+        NervesDesktop.MCP.disconnect(@device.target)
+        NervesDesktop.MCP.stop()
+      end)
+    end
 
-    {:ok, view, _html} = live(conn, ~p"/")
-    send(view.pid, {:devices_updated, [device]})
-    refute has_element?(view, ~s([id="mcp-#{device.id}"]))
+    test "is started and stopped from the device list", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      assert has_element?(view, "#start-mcp-server")
+      refute has_element?(view, "#mcp-copy")
 
-    render_click(view, "toggle_menu", %{"id" => device.id})
-    view |> element(~s([id="mcp-toggle-#{device.id}"])) |> render_click()
-    assert has_element?(view, ~s([id="mcp-#{device.id}"]))
-    assert has_element?(view, ~s([id="mcp-copy-url-#{device.id}"]))
-    assert has_element?(view, ~s([id="mcp-log-#{device.id}"]))
-    assert has_element?(view, ~s([id="mcp-copy-claude_code-#{device.id}"]))
-    assert has_element?(view, ~s([id="mcp-copy-codex-#{device.id}"]))
+      view |> element("#start-mcp-server") |> render_click()
 
-    render_click(view, "toggle_menu", %{"id" => device.id})
-    view |> element(~s([id="mcp-toggle-#{device.id}"])) |> render_click()
-    refute has_element?(view, ~s([id="mcp-#{device.id}"]))
-    refute has_element?(view, ~s([id="mcp-log-#{device.id}"]))
+      %{url: url} = NervesDesktop.MCP.server()
+      assert has_element?(view, "#mcp-server", url)
+      assert has_element?(view, "#mcp-copy-url")
+      assert has_element?(view, ~s(#mcp-copy-claude_code[title$="nerves-desktop #{url}"]))
+      assert has_element?(view, ~s(#mcp-copy-codex[title*="nerves-desktop --url"]))
+      refute has_element?(view, "#start-mcp-server")
 
-    render_click(view, "toggle_menu", %{"id" => device.id})
-    assert has_element?(view, ~s([id="mcp-last-log-#{device.id}"]))
+      view |> element("#stop-mcp-server") |> render_click()
+
+      assert has_element?(view, "#start-mcp-server")
+      refute has_element?(view, "#mcp-copy")
+    end
+
+    test "is connected to a device from its menu, which starts it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      send(view.pid, {:devices_updated, [@device]})
+      refute has_element?(view, ~s([id="mcp-#{@device.id}"]))
+
+      render_click(view, "toggle_menu", %{"id" => @device.id})
+      view |> element(~s([id="mcp-toggle-#{@device.id}"]), "Connect MCP server") |> render_click()
+
+      assert has_element?(view, ~s([id="mcp-#{@device.id}"]))
+      assert has_element?(view, ~s([id="mcp-log-#{@device.id}"]))
+      assert has_element?(view, "#stop-mcp-server")
+
+      render_click(view, "toggle_menu", %{"id" => @device.id})
+
+      view
+      |> element(~s([id="mcp-toggle-#{@device.id}"]), "Disconnect MCP server")
+      |> render_click()
+
+      refute has_element?(view, ~s([id="mcp-#{@device.id}"]))
+      refute has_element?(view, ~s([id="mcp-log-#{@device.id}"]))
+      assert has_element?(view, "#stop-mcp-server")
+
+      render_click(view, "toggle_menu", %{"id" => @device.id})
+      assert has_element?(view, ~s([id="mcp-last-log-#{@device.id}"]))
+    end
   end
 end

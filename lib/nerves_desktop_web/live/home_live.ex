@@ -36,7 +36,7 @@ defmodule NervesDesktopWeb.HomeLive do
      |> assign(update_sources: %{})
      |> assign(show_all?: false)
      |> assign(add_form: nil, add_error: nil)
-     |> assign(mcp: MCP.servers())
+     |> assign(mcp: MCP.links(), mcp_server: MCP.server())
      |> put_devices(devices)}
   end
 
@@ -71,8 +71,8 @@ defmodule NervesDesktopWeb.HomeLive do
   end
 
   @impl true
-  def handle_info({:mcp_changed, servers}, socket) do
-    {:noreply, assign(socket, mcp: servers)}
+  def handle_info({:mcp_changed, links}, socket) do
+    {:noreply, assign(socket, mcp: links, mcp_server: MCP.server())}
   end
 
   # The Tauri file dialog answers with the chosen path.
@@ -171,20 +171,34 @@ defmodule NervesDesktopWeb.HomeLive do
   end
 
   @impl true
-  def handle_event("start_mcp", %{"id" => id}, socket) do
+  def handle_event("start_mcp_server", _params, socket) do
+    case MCP.start() do
+      {:ok, _server} -> {:noreply, socket}
+      {:error, reason} -> {:noreply, put_flash(socket, :error, mcp_error("start", reason))}
+    end
+  end
+
+  @impl true
+  def handle_event("stop_mcp_server", _params, socket) do
+    MCP.stop()
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("connect_mcp", %{"id" => id}, socket) do
     socket = assign(socket, open_menu: nil)
 
     with %{} = device <- find_device(socket, id),
-         {:error, reason} <- MCP.start_server(device) do
-      {:noreply, put_flash(socket, :error, "Could not start the MCP server: #{inspect(reason)}")}
+         {:error, reason} <- MCP.connect(device) do
+      {:noreply, put_flash(socket, :error, mcp_error("connect", reason))}
     else
       _ -> {:noreply, socket}
     end
   end
 
   @impl true
-  def handle_event("stop_mcp", %{"id" => id}, socket) do
-    if device = find_device(socket, id), do: MCP.stop_server(device[:target])
+  def handle_event("disconnect_mcp", %{"id" => id}, socket) do
+    if device = find_device(socket, id), do: MCP.disconnect(device[:target])
     {:noreply, assign(socket, open_menu: nil)}
   end
 
@@ -211,6 +225,11 @@ defmodule NervesDesktopWeb.HomeLive do
   end
 
   defp add_form(params \\ %{}), do: to_form(Map.take(params, ["host", "name"]), as: :device)
+
+  defp mcp_error(action, reason) when is_binary(reason),
+    do: "Could not #{action} the MCP server: #{reason}"
+
+  defp mcp_error(action, reason), do: mcp_error(action, inspect(reason))
 
   defp find_device(socket, id), do: Enum.find(socket.assigns.devices, &(&1[:id] == id))
 
@@ -355,6 +374,8 @@ defmodule NervesDesktopWeb.HomeLive do
           {@add_error}
         </p>
       </UI.panel>
+
+      <.mcp_server server={@mcp_server} offered={length(@nerves_devices)} />
 
       <%= if @visible_devices == [] do %>
         <UI.panel body_class="p-0">
@@ -509,22 +530,67 @@ defmodule NervesDesktopWeb.HomeLive do
     ~p"/mcp/log?target=#{device[:target]}&name=#{device[:name] || device[:hostname] || device[:target]}"
   end
 
-  attr :device, :map, required: true
+  attr :server, :map, default: nil
+  attr :offered, :integer, required: true
+
+  defp mcp_server(assigns) do
+    ~H"""
+    <UI.panel id="mcp-server" body_class="px-4 py-3">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span class={["nd-chip", @server && "nd-chip-live"]}>
+          <span class={["nd-led", !@server && "opacity-40"]}></span> MCP server
+        </span>
+        <.mcp_address :if={@server} url={@server.url} />
+        <p class="min-w-0 flex-1 text-[13px] leading-relaxed text-muted">
+          {mcp_summary(@server, @offered)}
+        </p>
+        <button
+          :if={@server}
+          id="stop-mcp-server"
+          type="button"
+          phx-click="stop_mcp_server"
+          class="nd-btn nd-btn-ghost"
+        >
+          <.icon name="hero-stop" class="size-4" /> Stop
+        </button>
+        <button
+          :if={!@server}
+          id="start-mcp-server"
+          type="button"
+          phx-click="start_mcp_server"
+          class="nd-btn nd-btn-secondary"
+        >
+          <.icon name="hero-server-stack" class="size-4" /> Start MCP server
+        </button>
+      </div>
+    </UI.panel>
+    """
+  end
+
+  defp mcp_summary(nil, _offered),
+    do: "One server lets agents such as Claude Code and Codex work with the devices listed here."
+
+  defp mcp_summary(_server, 0),
+    do: "Agents will see devices here as they are found or added."
+
+  defp mcp_summary(_server, 1),
+    do: "Agents see the 1 device listed here, and open the link to it when they use it."
+
+  defp mcp_summary(_server, offered),
+    do: "Agents see the #{offered} devices listed here, and open links to the ones they use."
+
   attr :url, :string, required: true
 
-  # Hovering the address offers the command that adds it to an agent, named
-  # after the device so several of them stay tellable apart in the client.
+  # Hovering the address offers the command that adds the server to an agent.
   defp mcp_address(assigns) do
-    assigns = assign(assigns, name: MCP.client_name(assigns.device))
-
     ~H"""
-    <div id={"mcp-copy-#{@device[:id]}"} phx-hook="HoverPanel">
+    <div id="mcp-copy" phx-hook="HoverPanel">
       <UI.copyable value={@url} />
       <div data-panel role="menu" class="nd-menu" hidden>
         <button
           type="button"
           role="menuitem"
-          id={"mcp-copy-url-#{@device[:id]}"}
+          id="mcp-copy-url"
           phx-click={JS.dispatch("phx:copy", detail: %{text: @url})}
           title={@url}
           class="nd-menu-item"
@@ -535,9 +601,9 @@ defmodule NervesDesktopWeb.HomeLive do
           :for={{agent, label} <- [claude_code: "Claude Code", codex: "Codex"]}
           type="button"
           role="menuitem"
-          id={"mcp-copy-#{agent}-#{@device[:id]}"}
-          phx-click={JS.dispatch("phx:copy", detail: %{text: MCP.add_command(agent, @name, @url)})}
-          title={MCP.add_command(agent, @name, @url)}
+          id={"mcp-copy-#{agent}"}
+          phx-click={JS.dispatch("phx:copy", detail: %{text: MCP.add_command(agent, @url)})}
+          title={MCP.add_command(agent, @url)}
           class="nd-menu-item"
         >
           <.icon name="hero-clipboard" class="size-4" /> Copy for {label}
@@ -583,10 +649,10 @@ defmodule NervesDesktopWeb.HomeLive do
           <UI.copyable value={@device[:ip] || @device[:target]} />
         </div>
         <div :if={@mcp} id={"mcp-#{@device[:id]}"} class="mt-1.5 flex items-center gap-2">
-          <span class="nd-chip nd-chip-live">
+          <span class="nd-chip nd-chip-live" title="The MCP server is connected to this device">
             <span class="nd-led"></span> MCP
           </span>
-          <.mcp_address device={@device} url={@mcp.url} />
+          <UI.copyable value={@device[:target]} />
         </div>
       </td>
       <td class="px-4 py-3">
@@ -657,12 +723,12 @@ defmodule NervesDesktopWeb.HomeLive do
               type="button"
               role="menuitem"
               id={"mcp-toggle-#{@device[:id]}"}
-              phx-click={if(@mcp, do: "stop_mcp", else: "start_mcp")}
+              phx-click={if(@mcp, do: "disconnect_mcp", else: "connect_mcp")}
               phx-value-id={@device[:id]}
               class="nd-menu-item"
             >
               <.icon name="hero-server-stack" class="size-4" />
-              {if(@mcp, do: "Stop MCP server", else: "Start MCP server")}
+              {if(@mcp, do: "Disconnect MCP server", else: "Connect MCP server")}
             </button>
             <.link
               :if={!@mcp && MCP.log_path(@device[:target])}

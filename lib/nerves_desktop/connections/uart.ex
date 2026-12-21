@@ -1,8 +1,8 @@
 defmodule NervesDesktop.Connections.UART do
   @moduledoc """
-  A serial console. While the device has an MCP server running, that server
-  holds the port, so the console goes through it and switches over whenever
-  the server is started or stopped.
+  A serial console. While the MCP server is connected to the device it holds
+  the port, so the console goes through it and switches over whenever the
+  server connects or disconnects.
   """
 
   use GenServer, restart: :temporary
@@ -53,8 +53,8 @@ defmodule NervesDesktop.Connections.UART do
   def handle_call({:connect, target}, _from, state) do
     state = %{close(state) | target: target, buffer: Buffer.new()}
 
-    if NervesMCP.server(target) do
-      Logger.info("Opening UART connection to #{target} through its MCP server")
+    if is_map_key(MCP.links(), target) do
+      Logger.info("Opening UART connection to #{target} through the MCP server")
       {:reply, :ok, state |> attach() |> write("\r\n")}
     else
       Logger.info("Opening UART connection to #{target}")
@@ -93,8 +93,8 @@ defmodule NervesDesktop.Connections.UART do
   end
 
   @impl true
-  def handle_info({:mcp_changed, servers}, state) do
-    case {state.link, Map.has_key?(servers, state.target)} do
+  def handle_info({:mcp_changed, links}, state) do
+    case {state.link, Map.has_key?(links, state.target)} do
       {:direct, true} ->
         state =
           state |> close() |> notice("The MCP server now holds this port, continuing through it")
@@ -134,7 +134,8 @@ defmodule NervesDesktop.Connections.UART do
   defp reopen(state) do
     case open(close(state)) do
       {:ok, state} ->
-        {:noreply, notice(state, "The MCP server stopped, the console holds this port again")}
+        {:noreply,
+         notice(state, "The MCP server let go of this port, the console holds it again")}
 
       {:error, reason} ->
         {:stop, :normal, failed(state, reason)}
@@ -143,7 +144,7 @@ defmodule NervesDesktop.Connections.UART do
 
   # The server's connection is restarted if it fails, so keep looking for it.
   defp attach(state) do
-    worker = NervesMCP.Connection.whereis(state.target)
+    worker = NervesMCP.Connection.whereis(MCP.server_id(), state.target)
 
     if worker && attached?(state.target) do
       %{state | link: {:proxy, Process.monitor(worker)}}
@@ -154,7 +155,7 @@ defmodule NervesDesktop.Connections.UART do
   end
 
   defp attached?(target) do
-    NervesMCP.Connection.attach_console(target, self()) == :ok
+    NervesMCP.Connection.attach_console(MCP.server_id(), target, self()) == :ok
   catch
     :exit, _reason -> false
   end
@@ -175,7 +176,7 @@ defmodule NervesDesktop.Connections.UART do
   end
 
   defp write(%{link: {:proxy, _ref}} = state, data) do
-    NervesMCP.Connection.send_raw(state.target, data)
+    NervesMCP.Connection.send_raw(MCP.server_id(), state.target, data)
     state
   end
 

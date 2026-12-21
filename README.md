@@ -10,8 +10,8 @@ devices. Built with Phoenix LiveView and
   via mDNS.
 - **Interactive Console**: Built-in iex console over UART or SSH powered by
   `xterm.js` for direct device interaction.
-- **Per-Device MCP Servers**: Start an MCP server for any device so agents like
-  Claude Code and Codex can run code on it and read its logs.
+- **MCP Server**: Start one MCP server for all of your devices so agents like
+  Claude Code and Codex can run code on them and read their logs.
 - **Firmware Burner**: Download and flash Nerves firmware images to SD
   cards/storage devices.
 - **Resources**: A page of quick links to a wide range of Nerves resources,
@@ -51,7 +51,7 @@ If you download and install the software, please note the following:
 - Writing SD cards requires [fwup](https://github.com/fwup-home/fwup). The app
   prompts you to install it if it's missing.
 
-- MCP servers need `sshpass` to connect to devices that use a password.
+- The MCP server needs `sshpass` to connect to devices that use a password.
 
 - There may be bugs with installation or use of the software. If you run into
   any, please file issues

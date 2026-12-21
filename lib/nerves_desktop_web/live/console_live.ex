@@ -19,7 +19,7 @@ defmodule NervesDesktopWeb.ConsoleLive do
      socket
      |> assign(page_title: "Console")
      |> assign(devices: NervesDesktop.DeviceScanner.get_devices())
-     |> assign(mcp: MCP.servers())
+     |> assign(mcp: MCP.links())
      |> assign(connection_pid: nil)
      |> assign(connection_module: nil)
      |> assign(status: :disconnected)
@@ -158,8 +158,8 @@ defmodule NervesDesktopWeb.ConsoleLive do
   end
 
   @impl true
-  def handle_info({:mcp_changed, servers}, socket) do
-    {:noreply, assign(socket, mcp: servers)}
+  def handle_info({:mcp_changed, links}, socket) do
+    {:noreply, assign(socket, mcp: links)}
   end
 
   @impl true
@@ -388,7 +388,7 @@ defmodule NervesDesktopWeb.ConsoleLive do
         <div :if={@shared?} id="console-mcp-note" class="nd-note nd-note-info mt-4">
           <.icon name="hero-information-circle" class="mt-px size-4 shrink-0 text-primary" />
           <span>
-            This board's MCP server holds the serial port, so the console runs through it.
+            The MCP server holds this board's serial port, so the console runs through it.
             What an agent sends and the replies it reads are left out, and the prompt
             number can jump after it has been at work.
           </span>

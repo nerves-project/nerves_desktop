@@ -4,9 +4,9 @@ defmodule NervesDesktop.Tray do
 
   The menu is native, so the shell builds it. Everything it needs to know about
   a device is decided here: which list it belongs in, what it is called, where
-  its console lives, what can be copied from it, and its MCP server. The menu is
-  sent again whenever the devices or the running MCP servers change, and the
-  shell sends back the MCP actions chosen from it.
+  its console lives, what can be copied from it, and whether the MCP server is
+  connected to it. The menu is sent again whenever the devices or those
+  connections change, and the shell sends back the MCP actions chosen from it.
   """
 
   use GenServer
@@ -35,15 +35,15 @@ defmodule NervesDesktop.Tray do
   Encodes devices as the JSON the shell turns into menu items.
   """
   @spec payload([map()], %{binary() => map()}) :: binary()
-  def payload(devices, servers \\ %{}) do
+  def payload(devices, links \\ %{}) do
     {other, nerves} =
       devices
       |> Enum.sort_by(&String.downcase(label(&1)))
       |> Enum.split_with(&Device.unknown?/1)
 
     Jason.encode!(%{
-      nerves: Enum.map(nerves, &entry(&1, servers)),
-      other: Enum.map(other, &entry(&1, servers))
+      nerves: Enum.map(nerves, &entry(&1, links)),
+      other: Enum.map(other, &entry(&1, links))
     })
   end
 
@@ -51,25 +51,25 @@ defmodule NervesDesktop.Tray do
   def init(_opts) do
     Phoenix.PubSub.subscribe(NervesDesktop.PubSub, MCP.topic())
     Native.subscribe(@actions_topic)
-    {:ok, %{devices: [], servers: %{}}, {:continue, :load}}
+    {:ok, %{devices: [], links: %{}}, {:continue, :load}}
   end
 
   @impl true
   def handle_continue(:load, state) do
-    {:noreply, render(%{state | devices: DeviceScanner.get_devices(), servers: MCP.servers()})}
+    {:noreply, render(%{state | devices: DeviceScanner.get_devices(), links: MCP.links()})}
   end
 
   @impl true
   def handle_cast({:devices, devices}, state), do: {:noreply, render(%{state | devices: devices})}
 
   @impl true
-  def handle_info({:mcp_changed, servers}, state),
-    do: {:noreply, render(%{state | servers: servers})}
+  def handle_info({:mcp_changed, links}, state),
+    do: {:noreply, render(%{state | links: links})}
 
-  def handle_info("start_mcp:" <> id, state), do: {:noreply, act(state, id, &start_mcp/1)}
+  def handle_info("start_mcp:" <> id, state), do: {:noreply, act(state, id, &connect_mcp/1)}
 
   def handle_info("stop_mcp:" <> id, state),
-    do: {:noreply, act(state, id, &MCP.stop_server(&1.target))}
+    do: {:noreply, act(state, id, &MCP.disconnect(&1.target))}
 
   def handle_info(message, state) do
     Logger.debug("Tray ignored #{inspect(message)}")
@@ -77,11 +77,11 @@ defmodule NervesDesktop.Tray do
   end
 
   defp render(state) do
-    Native.broadcast(@topic, payload(state.devices, state.servers))
+    Native.broadcast(@topic, payload(state.devices, state.links))
     state
   end
 
-  # Starting a server can take a while, and the menu should keep updating meanwhile.
+  # Connecting can take a while, and the menu should keep updating meanwhile.
   defp act(state, id, fun) do
     if device = Enum.find(state.devices, &(&1.id == id)) do
       Task.Supervisor.start_child(NervesDesktop.TaskSupervisor, fn -> fun.(device) end)
@@ -90,18 +90,18 @@ defmodule NervesDesktop.Tray do
     state
   end
 
-  defp start_mcp(device) do
-    with {:error, reason} <- MCP.start_server(device) do
-      Logger.warning("Could not start the MCP server for #{device.target}: #{inspect(reason)}")
+  defp connect_mcp(device) do
+    with {:error, reason} <- MCP.connect(device) do
+      Logger.warning("Could not connect the MCP server to #{device.target}: #{inspect(reason)}")
     end
   end
 
-  defp entry(device, servers) do
+  defp entry(device, links) do
     %{
       label: label(device),
       console: console_path(device),
       copy: copy_items(device),
-      mcp: mcp_items(device, servers[device.target])
+      mcp: mcp_items(device, links[device.target])
     }
   end
 
@@ -121,12 +121,12 @@ defmodule NervesDesktop.Tray do
   defp copy_item(_label, _value), do: []
 
   defp mcp_items(device, nil),
-    do: [%{label: "Start MCP server", action: "start_mcp:#{device.id}"}]
+    do: [%{label: "Connect MCP server", action: "start_mcp:#{device.id}"}]
 
-  defp mcp_items(device, server) do
+  defp mcp_items(device, link) do
     [
-      %{label: "MCP running on port #{server.port}", open: log_path(device)},
-      %{label: "Stop MCP server", action: "stop_mcp:#{device.id}"}
+      %{label: "MCP connected on port #{link.port}", open: log_path(device)},
+      %{label: "Disconnect MCP server", action: "stop_mcp:#{device.id}"}
     ]
   end
 

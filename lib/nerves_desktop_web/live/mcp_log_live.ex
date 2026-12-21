@@ -19,7 +19,7 @@ defmodule NervesDesktopWeb.McpLogLive do
      socket
      |> assign(page_title: "MCP log")
      |> assign(target: target, name: params["name"] || target)
-     |> assign(running?: is_map_key(MCP.servers(), target))
+     |> assign(running?: is_map_key(MCP.links(), target))
      |> assign(path: target && MCP.log_path(target), offset: nil)}
   end
 
@@ -30,8 +30,8 @@ defmodule NervesDesktopWeb.McpLogLive do
   def handle_info({:mcp_log, _target}, socket), do: {:noreply, follow(socket)}
 
   @impl true
-  def handle_info({:mcp_changed, servers}, socket) do
-    {:noreply, assign(socket, running?: is_map_key(servers, socket.assigns.target))}
+  def handle_info({:mcp_changed, links}, socket) do
+    {:noreply, assign(socket, running?: is_map_key(links, socket.assigns.target))}
   end
 
   # The terminal reports its size and keystrokes, neither of which a log needs.
@@ -82,15 +82,15 @@ defmodule NervesDesktopWeb.McpLogLive do
     <Layouts.app flash={@flash} active_tab={:devices}>
       <UI.page_header
         title="MCP log"
-        subtitle="Everything the board printed while its MCP server ran, agent calls included"
+        subtitle="Everything the board printed while the MCP server was connected, agent calls included"
       >
         <:actions>
           <div class="flex items-center gap-3">
             <span :if={@running?} id="mcp-log-live" class="nd-chip nd-chip-live">
-              <span class="nd-led"></span> Server running
+              <span class="nd-led"></span> Connected
             </span>
             <span :if={!@running?} class="nd-chip">
-              <span class="nd-led opacity-40"></span> Server stopped
+              <span class="nd-led opacity-40"></span> Not connected
             </span>
             <.link navigate={~p"/"} class="nd-btn nd-btn-ghost">
               <.icon name="hero-arrow-left" class="size-4" /> Devices

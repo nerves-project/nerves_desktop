@@ -6,7 +6,7 @@ defmodule NervesDesktop.TrayTest do
   alias NervesDesktop.Tray
 
   defp payload(devices), do: devices_payload(devices, %{})
-  defp devices_payload(devices, servers), do: devices |> Tray.payload(servers) |> Jason.decode!()
+  defp devices_payload(devices, links), do: devices |> Tray.payload(links) |> Jason.decode!()
 
   test "splits Nerves devices from everything else" do
     devices = [
@@ -69,39 +69,39 @@ defmodule NervesDesktop.TrayTest do
     assert %{"nerves" => [%{"label" => "Nerves-a"}, %{"label" => "nerves-b"}]} = payload(devices)
   end
 
-  test "a device without an MCP server offers to start one" do
+  test "a device the MCP server is not connected to offers to connect it" do
     device = Device.from_network(%{name: "nerves-1234", hostname: "nerves-1234.local"})
 
     assert %{"nerves" => [entry]} = payload([device])
 
     assert entry["mcp"] == [
-             %{"label" => "Start MCP server", "action" => "start_mcp:#{device.id}"}
+             %{"label" => "Connect MCP server", "action" => "start_mcp:#{device.id}"}
            ]
   end
 
-  test "a running MCP server shows its status, which opens its log" do
+  test "a connected device shows the MCP server's port, which opens its log" do
     device = Device.from_network(%{name: "nerves-1234", hostname: "nerves-1234.local"})
-    servers = %{device.target => %{port: 13_003}}
+    links = %{device.target => %{port: 13_003}}
 
-    assert %{"nerves" => [entry]} = devices_payload([device], servers)
+    assert %{"nerves" => [entry]} = devices_payload([device], links)
 
     assert entry["mcp"] == [
              %{
-               "label" => "MCP running on port 13003",
+               "label" => "MCP connected on port 13003",
                "open" => "/mcp/log?target=nerves-1234.local&name=nerves-1234"
              },
-             %{"label" => "Stop MCP server", "action" => "stop_mcp:#{device.id}"}
+             %{"label" => "Disconnect MCP server", "action" => "stop_mcp:#{device.id}"}
            ]
   end
 
   describe "actions chosen from the menu" do
     @moduletag capture_log: true
 
-    # A serial port that does not exist: the server runs and just keeps retrying.
+    # A serial port that does not exist: the link is tried and just keeps retrying.
     @port "/dev/nerves-desktop-tray-test"
 
     setup do
-      on_exit(fn -> MCP.stop_server(@port) end)
+      on_exit(fn -> MCP.stop() end)
 
       [device] = Device.from_uart([{@port, %{vendor_id: 0x0403, manufacturer: "Acme"}}])
       tray = start_supervised!({Tray, name: :tray_under_test})
@@ -111,13 +111,13 @@ defmodule NervesDesktop.TrayTest do
       %{tray: tray, device: device}
     end
 
-    test "start and stop the device's MCP server", %{tray: tray, device: device} do
+    test "connect and disconnect the MCP server", %{tray: tray, device: device} do
       send(tray, "start_mcp:#{device.id}")
-      assert_receive {:mcp_changed, %{@port => _server}}, 15_000
+      assert_receive {:mcp_changed, %{@port => _link}}, 15_000
 
       send(tray, "stop_mcp:#{device.id}")
-      assert_receive {:mcp_changed, servers}, 15_000
-      refute Map.has_key?(servers, @port)
+      assert_receive {:mcp_changed, links}, 15_000
+      refute Map.has_key?(links, @port)
     end
 
     test "an action for a device that has gone does nothing", %{tray: tray} do

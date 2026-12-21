@@ -7,7 +7,15 @@
 
 ## Unreleased
 
+* Breaking changes
+  * One MCP server now serves every device, where each device had its own. Add
+    it to your agent again from the Devices page. Its tools take the device to
+    work on, which is the hostname, address or serial port of a device in the
+    list. Devices that had a server are connected to the new one
+
 * New features
+  * The MCP server offers every Nerves, serial and added device in the list.
+    Connect a device from its menu, or let the agent connect the ones it uses
   * Add a device by hostname or IP address when scanning cannot find it. It
     stays in the list, the console and the tray until you remove it
 

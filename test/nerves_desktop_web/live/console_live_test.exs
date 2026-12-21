@@ -40,7 +40,7 @@ defmodule NervesDesktopWeb.ConsoleLiveTest do
     assert has_element?(view, "#connection-form option", "nerves-1234")
   end
 
-  describe "a serial device with an MCP server" do
+  describe "a serial device the MCP server is connected to" do
     @device %{
       id: "uart:/dev/nerves-desktop-console-test",
       name: "FTDI",
@@ -51,7 +51,8 @@ defmodule NervesDesktopWeb.ConsoleLiveTest do
 
     setup %{conn: conn} do
       on_exit(fn ->
-        NervesDesktop.MCP.stop_server(@device.target)
+        NervesDesktop.MCP.disconnect(@device.target)
+        NervesDesktop.MCP.stop()
 
         case Registry.lookup(NervesDesktop.ConnectionRegistry, @device.target) do
           [{pid, _module}] -> NervesDesktop.ConnectionSupervisor.stop_child(pid)
@@ -71,7 +72,7 @@ defmodule NervesDesktopWeb.ConsoleLiveTest do
 
     @tag capture_log: true
     test "opens the console through the server", %{view: view} do
-      {:ok, _server} = NervesDesktop.MCP.start_server(@device)
+      {:ok, _link} = NervesDesktop.MCP.connect(@device)
 
       view |> element("#connection-form") |> render_submit()
 
