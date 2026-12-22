@@ -21,6 +21,7 @@
   * The tray menu shows whether each device connected to the MCP server is up
     or down
   * The device list takes less width, so it fits a small laptop screen
+  * The sidebar reaches the top of the window on macOS
 
 ## v0.2.0
 

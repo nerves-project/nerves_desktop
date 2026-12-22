@@ -142,12 +142,19 @@ pub(crate) fn open_path(app_handle: &tauri::AppHandle, path: &str) {
 
 fn create_window(app_handle: &tauri::AppHandle, port: u16) {
     let url = tauri::WebviewUrl::External(format!("http://127.0.0.1:{}", port).parse().unwrap());
-    tauri::WebviewWindowBuilder::new(app_handle, "main", url)
+    let window = tauri::WebviewWindowBuilder::new(app_handle, "main", url)
         .title("Nerves Desktop")
         .min_inner_size(800.0, 600.0)
-        .maximized(true)
-        .build()
-        .unwrap();
+        .maximized(true);
+
+    // The page fills the title bar area itself, so it has to know that it is there.
+    #[cfg(target_os = "macos")]
+    let window = window
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .initialization_script("document.documentElement.dataset.titlebar = 'overlay'");
+
+    window.build().unwrap();
 }
 
 fn elixir_command(rel_dir: &std::path::Path) -> std::process::Command {

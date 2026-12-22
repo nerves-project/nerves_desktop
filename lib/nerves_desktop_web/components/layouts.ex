@@ -22,6 +22,7 @@ defmodule NervesDesktopWeb.Layouts do
     ~H"""
     <div class="flex h-screen overflow-hidden bg-ground">
       <aside class="z-20 flex w-[13.5rem] shrink-0 flex-col bg-chassis">
+        <div data-tauri-drag-region class="hidden h-7 shrink-0 titlebar-overlay:block"></div>
         <div class="px-5 py-5">
           <a href="/" class="block w-fit rounded-sm">
             <img
@@ -59,6 +60,7 @@ defmodule NervesDesktopWeb.Layouts do
       </aside>
 
       <main class="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div data-tauri-drag-region class="hidden h-7 shrink-0 titlebar-overlay:block"></div>
         <.flash_group flash={@flash} />
         <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-6 lg:px-8">
           {render_slot(@inner_block)}
@@ -79,7 +81,7 @@ defmodule NervesDesktopWeb.Layouts do
     <div
       id={@id}
       aria-live="polite"
-      class="pointer-events-none fixed top-4 right-4 z-50 flex w-80 flex-col gap-2"
+      class="pointer-events-none fixed top-4 right-4 z-50 flex w-80 flex-col gap-2 titlebar-overlay:top-11"
     >
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
