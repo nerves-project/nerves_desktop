@@ -58,6 +58,31 @@ defmodule NervesDesktopWeb.HomeLiveUpdateTest do
     refute render(view) =~ "Sent"
   end
 
+  test "an available update is explained by an icon next to the version", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    device = %{
+      id: "network:pi.local",
+      name: "pi",
+      target: "pi.local",
+      hostname: "pi.local",
+      type: :network,
+      nerves?: true,
+      product: "circuits_quickstart",
+      platform: "rpi0_2",
+      version: "0.16.2",
+      uuid: "an-older-uuid"
+    }
+
+    hint = ~s([id="update-available-#{device.id}"][title*="9.9.9"])
+
+    send(view.pid, {:devices_updated, [device]})
+    assert has_element?(view, hint)
+
+    send(view.pid, {:devices_updated, [%{device | uuid: "a-newer-uuid"}]})
+    refute has_element?(view, hint)
+  end
+
   test "a device that never returns does not leave the bar running", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 

@@ -20,6 +20,7 @@
     stays in the list, the console and the tray until you remove it
   * The tray menu shows whether each device connected to the MCP server is up
     or down
+  * The device list takes less width, so it fits a small laptop screen
 
 ## v0.2.0
 

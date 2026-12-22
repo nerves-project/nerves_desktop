@@ -442,19 +442,23 @@ defmodule NervesDesktopWeb.HomeLive do
           </div>
         </UI.panel>
       <% else %>
-        <UI.panel body_class="">
+        <UI.panel
+          id="device-list"
+          bleed
+          body_class=""
+        >
           <div class="overflow-x-auto">
             <table class="w-full min-w-[42rem] border-collapse text-left">
               <thead>
                 <tr class="border-b border-rule">
-                  <th class="nd-label px-4 py-2">Device</th>
-                  <th class="nd-label px-4 py-2">Address</th>
-                  <th class="nd-label px-4 py-2">Firmware</th>
-                  <th class="nd-label px-4 py-2">Found</th>
-                  <th class="nd-label px-4 py-2">
+                  <th class="nd-label py-2 pr-3 pl-6 lg:pl-8">Device</th>
+                  <th class="nd-label px-3 py-2">Address</th>
+                  <th class="nd-label px-3 py-2">Firmware</th>
+                  <th class="nd-label px-3 py-2">Found</th>
+                  <th class="nd-label p-0">
                     <span class="sr-only">Update progress</span>
                   </th>
-                  <th class="nd-label px-4 py-2 text-right">
+                  <th class="nd-label py-2 pr-6 pl-3 text-right lg:pr-8">
                     <span class="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -478,7 +482,7 @@ defmodule NervesDesktopWeb.HomeLive do
                 class="divide-y divide-rule border-t border-rule"
               >
                 <tr>
-                  <td colspan="6" class="nd-label bg-sunk px-4 py-1.5">Unknown devices</td>
+                  <td colspan="6" class="nd-label bg-sunk px-6 py-1.5 lg:px-8">Unknown devices</td>
                 </tr>
                 <.device_row
                   :for={device <- @other_devices}
@@ -495,7 +499,7 @@ defmodule NervesDesktopWeb.HomeLive do
             </table>
           </div>
 
-          <div :if={@other_devices != []} class="border-t border-rule px-3 py-2">
+          <div :if={@other_devices != []} class="border-t border-rule px-3 py-2 lg:px-5">
             <.unknown_toggle count={length(@other_devices)} expanded={@show_all?} />
           </div>
         </UI.panel>
@@ -625,7 +629,7 @@ defmodule NervesDesktopWeb.HomeLive do
   defp device_row(assigns) do
     ~H"""
     <tr data-new-device={@new} class="group transition-colors hover:bg-sunk">
-      <td class="px-4 py-3">
+      <td class="py-3 pr-3 pl-6 lg:pl-8">
         <div class="flex items-center gap-2">
           <span class="font-semibold">{@device[:name]}</span>
           <span :if={@new} class="nd-chip nd-chip-live">
@@ -637,7 +641,7 @@ defmodule NervesDesktopWeb.HomeLive do
         </div>
         <UI.copyable value={@device[:hostname]} class="mt-0.5" />
       </td>
-      <td class="px-4 py-3">
+      <td class="px-3 py-3">
         <div class="flex items-center gap-2">
           <span class={[
             "nd-chip",
@@ -655,29 +659,31 @@ defmodule NervesDesktopWeb.HomeLive do
           <UI.copyable value={@device[:target]} />
         </div>
       </td>
-      <td class="px-4 py-3">
-        <div class="flex items-center gap-2">
-          <span class="text-[13px] font-semibold">{@device[:product] || "Unknown"}</span>
-          <span
-            :if={match?({:stale, _}, @status)}
-            class="nd-chip nd-chip-caution"
-          >
-            {elem(@status, 1)} available
-          </span>
-        </div>
+      <td class="px-3 py-3">
+        <span class="text-[13px] font-semibold">{@device[:product] || "Unknown"}</span>
         <div class="mt-0.5 flex items-center gap-1.5 font-mono text-xs whitespace-nowrap text-muted">
           <span>{@device[:version] || "no version"}</span>
+          <span
+            :if={match?({:stale, _}, @status)}
+            id={"update-available-#{@device[:id]}"}
+            role="img"
+            title={update_hint(@status)}
+            aria-label={update_hint(@status)}
+            class="inline-flex text-caution"
+          >
+            <.icon name="hero-information-circle" class="size-4" />
+          </span>
           <span :if={@device[:platform]} class="text-rule-strong">/</span>
           <span :if={@device[:platform]}>{@device[:platform]}</span>
         </div>
       </td>
-      <td class="px-4 py-3">
+      <td class="px-3 py-3">
         <.found_at :if={@device[:first_seen_at]} device={@device} now={@now} />
         <div :if={!@device[:first_seen_at]} class="text-[13px] whitespace-nowrap text-muted">
           Not seen yet
         </div>
       </td>
-      <td class="px-4 py-3">
+      <td class={@progress && "px-3 py-3"}>
         <div :if={@progress} class="min-w-48">
           <.update_progress
             progress={@progress}
@@ -686,23 +692,28 @@ defmodule NervesDesktopWeb.HomeLive do
           />
         </div>
       </td>
-      <td class="px-4 py-3">
+      <td class="py-3 pr-6 pl-3 lg:pr-8">
         <div class="flex items-center justify-end gap-1.5">
           <.link
             :if={@mcp}
             id={"mcp-log-#{@device[:id]}"}
             navigate={log_path(@device)}
-            class="nd-btn nd-btn-ghost"
+            title="Log"
+            aria-label={"Log for #{@device[:name]}"}
+            class="nd-btn nd-btn-ghost w-9 px-0"
           >
-            <.icon name="hero-document-text" class="size-4" /> Log
+            <.icon name="hero-document-text" class="size-4" />
           </.link>
           <.link
+            id={"open-console-#{@device[:id]}"}
             navigate={
               ~p"/console?target=#{@device[:target]}&name=#{@device[:name] || @device[:hostname]}"
             }
-            class="nd-btn nd-btn-secondary group-hover:border-primary"
+            title="Console"
+            aria-label={"Console for #{@device[:name]}"}
+            class="nd-btn nd-btn-secondary w-9 px-0 group-hover:border-primary"
           >
-            <.icon name="hero-command-line" class="size-4" /> Open console
+            <.icon name="hero-command-line" class="size-4" />
           </.link>
 
           <UI.menu id={@device[:id]} open={@menu_open} label={"Actions for #{@device[:name]}"}>
@@ -756,6 +767,9 @@ defmodule NervesDesktopWeb.HomeLive do
     </tr>
     """
   end
+
+  defp update_hint({:stale, version}),
+    do: "Version #{version} is available. Update from the menu at the end of the row."
 
   attr :count, :integer, required: true
   attr :expanded, :boolean, default: false

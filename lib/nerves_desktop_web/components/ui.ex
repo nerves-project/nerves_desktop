@@ -28,11 +28,13 @@ defmodule NervesDesktopWeb.UI do
   Renders a panel: the app's one container.
 
   The `label` sits on the rule that bounds the panel. Pass `step` when the
-  panels form a real sequence, and `done` once that step is satisfied.
+  panels form a real sequence, and `done` once that step is satisfied. Pass
+  `bleed` to run the panel to the edges of the page, past its padding.
   """
   attr :label, :string, default: nil
   attr :step, :integer, default: nil
   attr :done, :boolean, default: false
+  attr :bleed, :boolean, default: false
   attr :class, :any, default: nil
   attr :body_class, :any, default: "p-4"
   attr :rest, :global
@@ -41,10 +43,20 @@ defmodule NervesDesktopWeb.UI do
 
   def panel(assigns) do
     ~H"""
-    <section class={["nd-panel flex flex-col", @class]} {@rest}>
+    <section
+      class={[
+        "nd-panel flex flex-col",
+        @bleed && "-mx-6 shrink-0 rounded-none border-x-0 lg:-mx-8",
+        @class
+      ]}
+      {@rest}
+    >
       <div
         :if={@label || @step}
-        class="flex items-center gap-2.5 rounded-t-[9px] border-b border-rule bg-sunk px-4 py-2.5"
+        class={[
+          "flex items-center gap-2.5 border-b border-rule bg-sunk py-2.5",
+          if(@bleed, do: "px-6 lg:px-8", else: "rounded-t-[9px] px-4")
+        ]}
       >
         <span
           :if={@step}
