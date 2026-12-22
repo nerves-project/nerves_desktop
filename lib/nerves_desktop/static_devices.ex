@@ -39,8 +39,8 @@ defmodule NervesDesktop.StaticDevices do
   def list(server \\ __MODULE__), do: GenServer.call(server, :list)
 
   @doc """
-  Marks the discovered devices that were also added by hand, and appends the
-  added ones discovery did not find.
+  Puts the added devices first, in the order they were added, whether or not
+  discovery found them. The other discovered devices keep their order.
   """
   @spec merge([map()], [entry()]) :: [map()]
   def merge(devices, entries) do
@@ -52,7 +52,10 @@ defmodule NervesDesktop.StaticDevices do
         end
       end)
 
-    devices ++ Enum.reverse(missing)
+    {added, others} = Enum.split_with(missing ++ devices, & &1[:static_host])
+    hosts = Enum.map(entries, & &1.host)
+
+    Enum.sort_by(added, &Enum.find_index(hosts, fn host -> host == &1.static_host end)) ++ others
   end
 
   @doc """

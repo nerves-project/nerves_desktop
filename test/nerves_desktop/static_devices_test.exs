@@ -78,8 +78,8 @@ defmodule NervesDesktop.StaticDevicesTest do
       nerves?: true
     }
 
-    test "appends added devices that discovery did not find" do
-      assert [@discovered, device] =
+    test "lists added devices that discovery did not find" do
+      assert [device, @discovered] =
                StaticDevices.merge([@discovered], [%{host: "10.0.0.5", name: "Bench"}])
 
       assert %{
@@ -92,6 +92,16 @@ defmodule NervesDesktop.StaticDevicesTest do
              } = device
 
       refute NervesDesktop.Device.unknown?(device)
+    end
+
+    test "puts added devices first in the order they were added" do
+      other = %{@discovered | id: "other", target: "other", hostname: "other", ip: nil}
+
+      entries =
+        for host <- ["10.0.0.5", "nerves-1234.local", "10.0.0.6"], do: %{host: host, name: nil}
+
+      assert [other, @discovered] |> StaticDevices.merge(entries) |> Enum.map(& &1.id) ==
+               ["network:10.0.0.5", "network:nerves-1234.local", "network:10.0.0.6", "other"]
     end
 
     test "names a device after its host when it was given no name" do
@@ -128,7 +138,7 @@ defmodule NervesDesktop.StaticDevicesTest do
         type: :uart
       }
 
-      assert [^uart, %{id: "network:ttyusb0"}] =
+      assert [%{id: "network:ttyusb0"}, ^uart] =
                StaticDevices.merge([uart], [%{host: "ttyusb0", name: nil}])
     end
   end
