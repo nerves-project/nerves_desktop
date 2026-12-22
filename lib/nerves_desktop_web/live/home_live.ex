@@ -328,7 +328,7 @@ defmodule NervesDesktopWeb.HomeLive do
         </:actions>
       </UI.page_header>
 
-      <UI.panel :if={@add_form} label="Add a device" body_class="p-5">
+      <UI.panel :if={@add_form} label="Add a device" bleed body_class="px-6 py-5 lg:px-8">
         <p class="max-w-3xl text-[13px] leading-relaxed text-muted">
           A device that scanning cannot reach, such as one on another subnet or behind a
           VPN, can be added by its address. It stays in the list until you remove it.
@@ -378,7 +378,7 @@ defmodule NervesDesktopWeb.HomeLive do
       <.mcp_server server={@mcp_server} offered={length(@nerves_devices)} />
 
       <%= if @visible_devices == [] do %>
-        <UI.panel body_class="p-0">
+        <UI.panel bleed body_class="p-0">
           <div class="flex flex-col items-center px-6 py-10 text-center">
             <.icon name="hero-cpu-chip" class="size-9 text-rule-strong" />
             <%= if @other_devices == [] do %>
@@ -401,7 +401,7 @@ defmodule NervesDesktopWeb.HomeLive do
             <% end %>
           </div>
 
-          <div class="border-t border-rule px-5 py-4">
+          <div class="border-t border-rule px-6 py-4 lg:px-8">
             <p class="nd-legend mb-1">
               <span>Why a device might not appear</span>
             </p>
@@ -508,7 +508,8 @@ defmodule NervesDesktopWeb.HomeLive do
       <UI.panel
         :if={any_details_missing?(@visible_devices)}
         label="Some devices aren't reporting firmware details"
-        body_class="p-5"
+        bleed
+        body_class="px-6 py-5 lg:px-8"
       >
         <:actions>
           <button
@@ -539,7 +540,7 @@ defmodule NervesDesktopWeb.HomeLive do
 
   defp mcp_server(assigns) do
     ~H"""
-    <UI.panel id="mcp-server" body_class="px-4 py-3">
+    <UI.panel id="mcp-server" bleed body_class="px-6 py-3 lg:px-8">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span class={["nd-chip", @server && "nd-chip-live"]}>
           <span class={["nd-led", !@server && "opacity-40"]}></span> MCP server
