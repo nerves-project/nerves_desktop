@@ -7,6 +7,9 @@ defmodule NervesDesktop.Tray do
   its console lives, what can be copied from it, and whether the MCP server is
   connected to it. The menu is sent again whenever the devices or those
   connections change, and the shell sends back the MCP actions chosen from it.
+
+  Nothing tells when a device starts or stops answering the MCP server, so that
+  is checked every few seconds.
   """
 
   use GenServer
@@ -20,6 +23,7 @@ defmodule NervesDesktop.Tray do
 
   @topic "tray"
   @actions_topic "tray_action"
+  @check_interval 2_000
 
   def start_link(opts) do
     GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
@@ -34,16 +38,16 @@ defmodule NervesDesktop.Tray do
   @doc """
   Encodes devices as the JSON the shell turns into menu items.
   """
-  @spec payload([map()], %{binary() => map()}) :: binary()
-  def payload(devices, links \\ %{}) do
+  @spec payload([map()], %{binary() => map()}, MapSet.t(binary())) :: binary()
+  def payload(devices, links \\ %{}, up \\ MapSet.new()) do
     {other, nerves} =
       devices
       |> Enum.sort_by(&String.downcase(label(&1)))
       |> Enum.split_with(&Device.unknown?/1)
 
     Jason.encode!(%{
-      nerves: Enum.map(nerves, &entry(&1, links)),
-      other: Enum.map(other, &entry(&1, links))
+      nerves: Enum.map(nerves, &entry(&1, links, up)),
+      other: Enum.map(other, &entry(&1, links, up))
     })
   end
 
@@ -51,7 +55,8 @@ defmodule NervesDesktop.Tray do
   def init(_opts) do
     Phoenix.PubSub.subscribe(NervesDesktop.PubSub, MCP.topic())
     Native.subscribe(@actions_topic)
-    {:ok, %{devices: [], links: %{}}, {:continue, :load}}
+    send(self(), :check_up)
+    {:ok, %{devices: [], links: %{}, up: MapSet.new(), check: nil}, {:continue, :load}}
   end
 
   @impl true
@@ -66,6 +71,22 @@ defmodule NervesDesktop.Tray do
   def handle_info({:mcp_changed, links}, state),
     do: {:noreply, render(%{state | links: links})}
 
+  def handle_info(:check_up, state) do
+    task = Task.Supervisor.async_nolink(NervesDesktop.TaskSupervisor, fn -> MCP.up() end)
+    {:noreply, %{state | check: task.ref}}
+  end
+
+  def handle_info({ref, up}, %{check: ref} = state) do
+    Process.demonitor(ref, [:flush])
+    schedule_check()
+    {:noreply, if(up == state.up, do: state, else: render(%{state | up: up}))}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{check: ref} = state) do
+    schedule_check()
+    {:noreply, state}
+  end
+
   def handle_info("start_mcp:" <> id, state), do: {:noreply, act(state, id, &connect_mcp/1)}
 
   def handle_info("stop_mcp:" <> id, state),
@@ -77,9 +98,11 @@ defmodule NervesDesktop.Tray do
   end
 
   defp render(state) do
-    Native.broadcast(@topic, payload(state.devices, state.links))
+    Native.broadcast(@topic, payload(state.devices, state.links, state.up))
     state
   end
+
+  defp schedule_check, do: Process.send_after(self(), :check_up, @check_interval)
 
   # Connecting can take a while, and the menu should keep updating meanwhile.
   defp act(state, id, fun) do
@@ -96,14 +119,21 @@ defmodule NervesDesktop.Tray do
     end
   end
 
-  defp entry(device, links) do
+  defp entry(device, links, up) do
+    link = links[device.target]
+
     %{
-      label: label(device),
+      label: menu_label(device, link, up),
       console: console_path(device),
       copy: copy_items(device),
-      mcp: mcp_items(device, links[device.target])
+      mcp: mcp_items(device, link)
     }
   end
+
+  defp menu_label(device, nil, _up), do: label(device)
+
+  defp menu_label(device, _link, up),
+    do: label(device) <> if(device.target in up, do: " - up", else: " - down")
 
   defp label(%{type: :uart} = device), do: "#{device.name} (#{device.target})"
   defp label(device), do: device.name

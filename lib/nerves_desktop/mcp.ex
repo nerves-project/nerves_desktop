@@ -84,6 +84,26 @@ defmodule NervesDesktop.MCP do
   def links(mcp \\ __MODULE__), do: GenServer.call(mcp, :links)
 
   @doc """
+  The targets of the devices that answer over their link.
+
+  An open link is not enough, as an SSH link counts as open before the login.
+  Every device is asked in turn, so call this where waiting does no harm.
+  """
+  @spec up(term()) :: MapSet.t(binary())
+  def up(server_id \\ server_id()) do
+    case NervesMCP.devices(server_id) do
+      {:ok, devices} ->
+        for %{id: target, link: :connected, mode: mode} <- devices,
+            mode in [:nerves, :elixir, :shell],
+            into: MapSet.new(),
+            do: target
+
+      {:error, _not_running} ->
+        MapSet.new()
+    end
+  end
+
+  @doc """
   Makes the devices the server offers those of the device list.
   """
   @spec sync(GenServer.server(), [map()]) :: :ok

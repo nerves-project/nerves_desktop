@@ -18,6 +18,8 @@
     Connect a device from its menu, or let the agent connect the ones it uses
   * Add a device by hostname or IP address when scanning cannot find it. It
     stays in the list, the console and the tray until you remove it
+  * The tray menu shows whether each device connected to the MCP server is up
+    or down
 
 ## v0.2.0
 

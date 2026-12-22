@@ -94,6 +94,25 @@ defmodule NervesDesktop.TrayTest do
            ]
   end
 
+  test "only connected devices show whether they are up in their label" do
+    [serial] = Device.from_uart([{"/dev/ttyUSB0", %{vendor_id: 0x0403, manufacturer: "Acme"}}])
+    network = Device.from_network(%{name: "nerves-1234", hostname: "nerves-1234.local"})
+    link = %{port: 13_000}
+
+    labels = fn links, up ->
+      %{"nerves" => entries} =
+        [serial, network] |> Tray.payload(links, MapSet.new(up)) |> Jason.decode!()
+
+      Enum.map(entries, & &1["label"])
+    end
+
+    both = %{serial.target => link, network.target => link}
+
+    assert labels.(both, [serial.target]) == ["Acme (/dev/ttyUSB0) - up", "nerves-1234 - down"]
+    assert labels.(%{network.target => link}, []) == ["Acme (/dev/ttyUSB0)", "nerves-1234 - down"]
+    assert labels.(%{}, [serial.target]) == ["Acme (/dev/ttyUSB0)", "nerves-1234"]
+  end
+
   describe "actions chosen from the menu" do
     @moduletag capture_log: true
 

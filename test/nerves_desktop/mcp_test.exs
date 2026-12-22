@@ -1,7 +1,9 @@
 defmodule NervesDesktop.MCPTest do
   use ExUnit.Case, async: false
 
+  alias NervesDesktop.FakeTransport
   alias NervesDesktop.MCP
+  alias NervesMCP.DeviceProbe
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
@@ -177,6 +179,27 @@ defmodule NervesDesktop.MCPTest do
     assert Map.keys(links) == [b]
     assert Map.keys(MCP.links(mcp)) == [b]
     assert %{^a => %{"connect" => false}, ^b => %{"connect" => true}} = offered()
+  end
+
+  test "a device is up once it answers, not when its link opens" do
+    config = %{
+      "devices" => Map.new(["answers", "silent"], &{&1, %{"type" => "uart", "port" => &1}})
+    }
+
+    assert MCP.up(@server) == MapSet.new()
+
+    {:ok, _server} =
+      NervesMCP.start_server(@server, config: config, port: @ports, transport: FakeTransport)
+
+    assert MCP.up(@server) == MapSet.new()
+
+    for target <- ["answers", "silent"], do: DeviceProbe.refresh({@server, target}, 100)
+
+    assert {:ok, [%{link: :connected}, %{link: :connected}]} = NervesMCP.devices(@server)
+    assert MCP.up(@server) == MapSet.new(["answers"])
+
+    :ok = NervesMCP.disconnect_device(@server, "answers")
+    assert MCP.up(@server) == MapSet.new()
   end
 
   test "reopening the app brings the server back on its port with its links", context do
