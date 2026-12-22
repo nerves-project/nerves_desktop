@@ -663,16 +663,17 @@ defmodule NervesDesktopWeb.HomeLive do
       <td class="px-3 py-3">
         <span class="text-[13px] font-semibold">{@device[:product] || "Unknown"}</span>
         <div class="mt-0.5 flex items-center gap-1.5 font-mono text-xs whitespace-nowrap text-muted">
-          <span>{@device[:version] || "no version"}</span>
+          <span :if={!match?({:stale, _}, @status)}>{@device[:version] || "no version"}</span>
           <span
             :if={match?({:stale, _}, @status)}
             id={"update-available-#{@device[:id]}"}
-            role="img"
             title={update_hint(@status)}
-            aria-label={update_hint(@status)}
-            class="inline-flex text-caution"
+            class="-my-0.5 inline-flex items-center gap-1 rounded-full bg-caution-soft py-0.5 pr-0.5 pl-2 font-semibold text-caution"
           >
-            <.icon name="hero-information-circle" class="size-4" />
+            {@device[:version] || "no version"}
+            <span role="img" aria-label={update_hint(@status)} class="inline-flex">
+              <.icon name="hero-information-circle-solid" class="size-5" />
+            </span>
           </span>
           <span :if={@device[:platform]} class="text-rule-strong">/</span>
           <span :if={@device[:platform]}>{@device[:platform]}</span>
