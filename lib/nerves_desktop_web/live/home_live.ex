@@ -680,10 +680,14 @@ defmodule NervesDesktopWeb.HomeLive do
         </div>
       </td>
       <td class="px-3 py-3">
-        <.found_at :if={@device[:first_seen_at]} device={@device} now={@now} />
-        <div :if={!@device[:first_seen_at]} class="text-[13px] whitespace-nowrap text-muted">
-          Not seen yet
-        </div>
+        <%= cond do %>
+          <% @device[:added_at] -> %>
+            <.added_at device={@device} />
+          <% @device[:first_seen_at] -> %>
+            <.found_at device={@device} now={@now} />
+          <% true -> %>
+            <div class="text-[13px] whitespace-nowrap text-muted">Not seen yet</div>
+        <% end %>
       </td>
       <td class={@progress && "px-3 py-3"}>
         <div :if={@progress} class="min-w-48">
@@ -922,6 +926,25 @@ defmodule NervesDesktopWeb.HomeLive do
 
   defp unseen_static?(device),
     do: is_binary(device[:static_host]) and is_nil(device[:first_seen_at])
+
+  attr :device, :map, required: true
+
+  defp added_at(assigns) do
+    ~H"""
+    <div class="text-[13px] whitespace-nowrap text-muted">
+      {if @device[:first_seen_at], do: "Added", else: "Added, not seen yet"}
+    </div>
+    <time
+      id={"added-#{@device[:id]}"}
+      datetime={DateTime.to_iso8601(@device[:added_at])}
+      phx-hook="LocalTime"
+      data-with-date
+      class="mt-0.5 block font-mono text-xs whitespace-nowrap tabular-nums text-muted"
+    >
+      {Calendar.strftime(@device[:added_at], "%b %-d, %H:%M")}
+    </time>
+    """
+  end
 
   attr :device, :map, required: true
   attr :now, DateTime, required: true

@@ -17,8 +17,14 @@ let Hooks = {
     },
     updated() {
       const dt = new Date(this.el.getAttribute("datetime"))
-      const options = { hour: '2-digit', minute: '2-digit', second: '2-digit' }
-      this.el.textContent = dt.toLocaleTimeString(undefined, options)
+      const options = { hour: '2-digit', minute: '2-digit' }
+      if (this.el.hasAttribute("data-with-date")) {
+        Object.assign(options, { month: 'short', day: 'numeric' })
+        if (dt.getFullYear() !== new Date().getFullYear()) { options.year = 'numeric' }
+      } else {
+        options.second = '2-digit'
+      }
+      this.el.textContent = dt.toLocaleString(undefined, options)
     }
   },
   // The device table scrolls horizontally, so an absolutely positioned menu

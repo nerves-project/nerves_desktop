@@ -30,7 +30,7 @@ defmodule NervesDesktopWeb.HomeLiveStaticDevicesTest do
     assert has_element?(view, @row, "Bench board")
     assert has_element?(view, @row, @host)
     assert has_element?(view, @row, "Static")
-    assert has_element?(view, @row, "Not seen yet")
+    assert has_element?(view, @row, "not seen yet")
     refute render(view) =~ "reporting firmware details"
 
     {:ok, reopened, _html} = live(conn, ~p"/")

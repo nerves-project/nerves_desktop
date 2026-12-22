@@ -60,4 +60,21 @@ defmodule NervesDesktopWeb.HomeLiveFoundTest do
     assert has_element?(view, "time[datetime='#{DateTime.to_iso8601(@launch)}']")
     refute has_element?(view, "tr[data-new-device]")
   end
+
+  test "a device added by hand shows when it was added, found or not", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    added = %{static_host: "board.local", added_at: DateTime.add(@launch, -3, :day)}
+
+    for first_seen_at <- [@launch, nil] do
+      device = "board" |> device(first_seen_at, true) |> Map.merge(added)
+      send(view.pid, {:devices_updated, [device]})
+
+      assert has_element?(
+               view,
+               "[id='added-#{device.id}'][datetime='#{DateTime.to_iso8601(added.added_at)}']"
+             )
+
+      refute has_element?(view, "[id='found-#{device.id}']")
+    end
+  end
 end

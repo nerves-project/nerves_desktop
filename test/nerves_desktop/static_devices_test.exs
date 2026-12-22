@@ -20,10 +20,8 @@ defmodule NervesDesktop.StaticDevicesTest do
     assert {:ok, %{host: "board.example.com", name: nil}} =
              StaticDevices.add(devices, "Board.Example.com", "")
 
-    assert StaticDevices.list(devices) == [
-             %{host: "10.0.0.5", name: "Bench"},
-             %{host: "board.example.com", name: nil}
-           ]
+    assert [%{host: "10.0.0.5", name: "Bench"}, %{host: "board.example.com", name: nil}] =
+             StaticDevices.list(devices)
   end
 
   test "a device cannot be added twice", %{devices: devices} do
@@ -51,13 +49,21 @@ defmodule NervesDesktop.StaticDevicesTest do
   end
 
   test "reopening the app brings the added devices back", %{devices: devices, tmp_dir: tmp_dir} do
-    {:ok, _entry} = StaticDevices.add(devices, "10.0.0.5", "Bench")
+    {:ok, bench} = StaticDevices.add(devices, "10.0.0.5", "Bench")
     {:ok, _entry} = StaticDevices.add(devices, "gone.local", nil)
     StaticDevices.remove(devices, "gone.local")
 
     stop_supervised!(StaticDevices)
 
-    assert StaticDevices.list(start(tmp_dir)) == [%{host: "10.0.0.5", name: "Bench"}]
+    assert %DateTime{} = bench.added_at
+    assert StaticDevices.list(start(tmp_dir)) == [bench]
+  end
+
+  test "a device saved without the time it was added is still listed", %{tmp_dir: tmp_dir} do
+    stop_supervised!(StaticDevices)
+    File.write!(Path.join(tmp_dir, "devices.json"), ~s({"devices": [{"host": "10.0.0.5"}]}))
+
+    assert [%{host: "10.0.0.5", added_at: nil}] = StaticDevices.list(start(tmp_dir))
   end
 
   test "a damaged file is treated as empty", %{tmp_dir: tmp_dir} do
@@ -111,8 +117,11 @@ defmodule NervesDesktop.StaticDevicesTest do
 
     test "marks a discovered device instead of listing it twice" do
       for host <- ["nerves-1234.local", "192.168.1.20"] do
-        assert [device] = StaticDevices.merge([@discovered], [%{host: host, name: nil}])
-        assert device == Map.put(@discovered, :static_host, host)
+        entry = %{host: host, name: nil, added_at: ~U[2026-11-12 10:00:00Z]}
+        assert [device] = StaticDevices.merge([@discovered], [entry])
+
+        assert device ==
+                 Map.merge(@discovered, %{static_host: host, added_at: entry.added_at})
       end
     end
 

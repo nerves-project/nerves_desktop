@@ -15,7 +15,7 @@ defmodule NervesDesktop.StaticDevices do
   @label "[a-z0-9]([a-z0-9_-]*[a-z0-9])?"
   @hostname Regex.compile!("^#{@label}(\\.#{@label})*$")
 
-  @type entry :: %{host: binary(), name: binary() | nil}
+  @type entry :: %{host: binary(), name: binary() | nil, added_at: DateTime.t() | nil}
 
   def start_link(opts) do
     GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
@@ -84,6 +84,7 @@ defmodule NervesDesktop.StaticDevices do
     if Enum.any?(state.entries, &(&1.host == entry.host)) do
       {:reply, {:error, :already_added}, state}
     else
+      entry = %{entry | added_at: DateTime.utc_now(:second)}
       state = %{state | entries: state.entries ++ [entry]}
       save(state)
       {:reply, {:ok, entry}, state}
@@ -108,7 +109,7 @@ defmodule NervesDesktop.StaticDevices do
     cond do
       host == "" -> {:error, :blank}
       not valid_host?(host) -> {:error, :invalid}
-      true -> {:ok, %{host: host, name: if(name != "", do: name)}}
+      true -> {:ok, %{host: host, name: if(name != "", do: name), added_at: nil}}
     end
   end
 
@@ -133,6 +134,7 @@ defmodule NervesDesktop.StaticDevices do
   defp mark(device, entry) do
     device
     |> Map.put(:static_host, entry.host)
+    |> Map.put(:added_at, entry[:added_at])
     |> Map.put(:name, entry.name || device[:name])
   end
 
@@ -148,7 +150,8 @@ defmodule NervesDesktop.StaticDevices do
       product: nil,
       version: nil,
       platform: nil,
-      static_host: entry.host
+      static_host: entry.host,
+      added_at: entry[:added_at]
     }
   end
 
@@ -160,7 +163,7 @@ defmodule NervesDesktop.StaticDevices do
       devices
       |> Enum.flat_map(fn device ->
         case entry(device["host"], device["name"]) do
-          {:ok, entry} -> [entry]
+          {:ok, entry} -> [%{entry | added_at: parse_time(device["added_at"])}]
           {:error, _reason} -> []
         end
       end)
@@ -169,6 +172,15 @@ defmodule NervesDesktop.StaticDevices do
       _ -> []
     end
   end
+
+  defp parse_time(time) when is_binary(time) do
+    case DateTime.from_iso8601(time) do
+      {:ok, time, _offset} -> time
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp parse_time(_time), do: nil
 
   defp save(%{path: nil}), do: :ok
 
